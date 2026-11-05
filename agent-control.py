@@ -13,7 +13,6 @@ import tempfile
 import time
 
 from duffy.client import DuffyClient
-from duffy.client.main import DuffyAPIErrorModel
 from httpx import HTTPStatusError, TimeoutException
 
 API_BASE = "https://duffy.ci.centos.org/api/v1"
@@ -69,8 +68,8 @@ class AgentControl():
             except TimeoutException as e:
                 error = f"Timeout while requesting {e.request.url!r}"
 
-            if isinstance(result, DuffyAPIErrorModel):
-                error = result.error
+            if "error" in result:
+                error = result["error"]
 
             if error is not None:
                 # Print the error only every minute to not unnecessarily spam the console
@@ -79,8 +78,8 @@ class AgentControl():
 
                 time.sleep(wait_delay)
             else:
-                self._session_id = result.session.id
-                self._node_hostname = result.session.nodes[0].hostname
+                self._session_id = result["session"]["id"]
+                self._node_hostname = result["session"]["nodes"][0]["hostname"]
                 break
 
         if not self._session_id:
@@ -232,17 +231,17 @@ class AgentControl():
             # pylint: disable=W0703
             try:
                 result = self._client.retire_session(self._session_id)
-                if isinstance(result, DuffyAPIErrorModel):
+                if "error" in result:
                     # A particularly ugly workaround for an issue in Duffy where a session
                     # might not get released even after a successful API call. Let's make
                     # sure the session is released by making multiple calls until the API
                     # returns an error that the session is already released.
                     # See: https://github.com/CentOS/duffy/issues/558
-                    if re.search(r"session \d+ is retired", result.error.detail):
+                    if re.search(r"session \d+ is retired", result["error"]["detail"]):
                         logging.info("Session %s was successfully freed", self._session_id)
                         break
 
-                    logging.info("Received an API error from the server: %s", result.error)
+                    logging.info("Received an API error from the server: %s", result["error"])
 
             except Exception:
                 logging.info("Got an exception when trying to free a session, ignoring...", exc_info=True)
@@ -290,15 +289,15 @@ class AgentControl():
         try:
             result = self._client.show_session(self._session_id)
 
-            if isinstance(result, DuffyAPIErrorModel):
-                logging.error("API returned an error: %s", result.error)
+            if "error" in result:
+                logging.error("API returned an error: %s", result["error"])
                 return
 
-            logging.info("Session: %s", result.session.id)
-            logging.info("Session owner: %s", result.session.tenant.name)
-            logging.info("Session active state: %s", result.session.active)
-            logging.info("Session retired at: %s", result.session.retired_at)
-            logging.info("First session node: %s", result.session.nodes[0].hostname)
+            logging.info("Session: %s", result["session"]["id"])
+            logging.info("Session owner: %s", result["session"]["tenant"]["name"])
+            logging.info("Session active state: %s", result["session"]["active"])
+            logging.info("Session retired at: %s", result["session"]["retired_at"])
+            logging.info("First session node: %s", result["session"]["nodes"][0]["hostname"])
 
         except HTTPStatusError as e:
             logging.error("Error response %s while requesting %s.",
