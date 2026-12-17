@@ -169,7 +169,9 @@ fi
             -Dlibidn2=true
             -Dlibiptc=false
             -Dlibcurl=true
-            -Defi=true
+            # RHEl 9 (C9S) has too new gnu-efi for this version of systemd
+            -Defi=false
+            -Dgnu-efi=false
             -Dtpm=true
             -Dhwdb=true
             -Dsysusers=true
